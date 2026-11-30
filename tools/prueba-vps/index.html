@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0b194f" />
+<title>WeTracking · Prueba de conexión</title>
+<!--
+  Página de prueba: comprueba si una web publicada en un servidor (VPS) puede hablar, desde el
+  navegador, con el servicio DSTP2xWebPrtServer instalado en el PC que tiene la impresora.
+  Es un único archivo sin dependencias externas. NO imprime ni graba ningún tag.
+-->
+<style>
+  :root {
+    --aqua: #00ffd7; --blue: #1184e6; --navy: #0b194f;
+    --bg: #f3f6fb; --surface: #fff; --border: #dce3ef; --text: #0b194f; --muted: #55618a;
+    --ok: #0f7a4b; --ok-soft: #e3f5ec; --err: #b42318; --err-soft: #fdecea; --warn: #8a5a00; --warn-soft: #fdf1d8;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #060d26; --surface: #0d1840; --border: #24346e; --text: #eaf0ff; --muted: #a9b6d9;
+      --ok: #6fd391; --ok-soft: #123524; --err: #f59a93; --err-soft: #3a1715; --warn: #f0c060; --warn-soft: #352a12; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Nunito Sans', 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  header { background: linear-gradient(135deg, #1184e6, #0d47b5 52%, #0b194f); color: #fff; padding: 20px 24px; }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  header p { margin: 4px 0 0; opacity: .85; font-size: .95rem; }
+  main { max-width: 900px; margin: 0 auto; padding: 20px 16px; display: flex; flex-direction: column; gap: 16px; }
+  section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  h2 { margin: 0; font-size: 1.15rem; color: var(--blue); }
+  @media (prefers-color-scheme: dark) { h2 { color: #5cb3ff; } }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  label { font-weight: 700; font-size: .9rem; }
+  input, select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; min-height: 40px; }
+  input { flex: 1 1 260px; }
+  select { flex: 1 1 300px; }
+  button { font: inherit; font-weight: 700; border-radius: 999px; padding: 8px 20px; min-height: 40px; cursor: pointer; border: 0; background: var(--navy); color: #fff; }
+  @media (prefers-color-scheme: dark) { button { background: var(--aqua); color: var(--navy); } }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .muted { color: var(--muted); font-size: .9rem; margin: 0; }
+  .result { border-radius: 10px; padding: 10px 12px; border: 1px solid currentColor; white-space: pre-wrap; word-break: break-word; font-size: .92rem; }
+  .ok { color: var(--ok); background: var(--ok-soft); }
+  .err { color: var(--err); background: var(--err-soft); }
+  .warn { color: var(--warn); background: var(--warn-soft); }
+  .info { color: var(--muted); background: var(--bg); }
+  code, .mono { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .88rem; }
+  img.preview { width: 360px; max-width: 100%; border: 1px solid var(--border); border-radius: 4px; background: #fff; image-rendering: pixelated; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  table { table-layout: fixed; }
+  td { padding: 4px 8px; border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: anywhere; }
+  td:first-child { color: var(--muted); width: 40%; }
+  details summary { cursor: pointer; color: var(--muted); }
+  pre { margin: 0; max-height: 260px; overflow: auto; font-size: .82rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>WeTracking · Prueba de conexión con la impresora</h1>
+  <p>Comprueba si esta página, publicada en el servidor, puede usar la impresora RFID conectada a este PC. No imprime nada.</p>
+</header>
+<main>
+  <section>
+    <h2>Entorno</h2>
+    <table id="env"></table>
+    <div class="row">
+      <label for="url">Servicio DASCOM</label>
+      <input id="url" class="mono" value="http://127.0.0.1:9001/" spellcheck="false" />
+    </div>
+    <p class="muted">Debe estar abierto <code>DSTP2xWebPrtServer.exe</code> en este PC. Si el navegador pregunta si esta web puede acceder a dispositivos de la red local, pulse <strong>Permitir</strong>.</p>
+  </section>
+
+  <section>
+    <h2>1. Conexión con el servicio</h2>
+    <div class="row"><button id="b1">Probar conexión</button></div>
+    <div id="r1" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>2. Buscar impresoras</h2>
+    <div class="row"><button id="b2">Buscar impresoras</button><select id="printers" aria-label="Impresora" disabled><option>—</option></select></div>
+    <div id="r2" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>3. Estado de la impresora</h2>
+    <div class="row"><button id="b3" disabled>Consultar estado</button></div>
+    <div id="r3" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>4. Vista previa de un QR (sin imprimir)</h2>
+    <div class="row">
+      <input id="qr" value="https://wetracking.net" aria-label="Contenido del QR" />
+      <button id="b4" disabled>Generar vista previa</button>
+    </div>
+    <div id="r4" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>Resumen para enviar</h2>
+    <p class="muted">Copie este texto y envíelo con el resultado de la prueba.</p>
+    <pre id="summary" class="result info"></pre>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const results = {};
+let devices = [];
+
+function env() {
+  const rows = [
+    ['Página', location.href.length > 120 ? location.href.slice(0, 120) + '…' : location.href],
+    ['Origen', location.origin + (location.protocol === 'https:' ? ' (HTTPS)' : location.protocol === 'file:' ? ' (archivo local)' : ' (HTTP)')],
+    ['Navegador', navigator.userAgent],
+    ['Fecha', new Date().toLocaleString('es-CO')],
+  ];
+  $('env').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td class="mono">${escapeHtml(v)}</td></tr>`).join('');
+  results.entorno = Object.fromEntries(rows);
+}
+
+function escapeHtml(text) { return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`); }
+
+function show(id, kind, html) { $(id).innerHTML = `<div class="result ${kind}">${html}</div>`; }
+
+function summary() { $('summary').textContent = JSON.stringify(results, null, 2); }
+
+/** Llamada al servicio DASCOM con el mismo formato que los ejemplos del fabricante. */
+async function call(funcName, inParams, timeoutMs = 15000) {
+  const seqNo = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+  const body = JSON.stringify(inParams ? { version: '1.0', seqNo, funcName, inParams } : { version: '1.0', seqNo, funcName });
+  const started = performance.now();
+  let response;
+  try {
+    response = await fetch($('url').value.trim(), {
+      method: 'POST',
+      // Tipo «simple»: el navegador no envía petición previa (preflight) de CORS.
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body,
+      signal: AbortSignal.timeout(timeoutMs),
+      // Indicación para Chrome/Edge con «acceso a la red local» (se ignora donde no existe).
+      targetAddressSpace: 'loopback',
+    });
+  } catch (error) {
+    const err = new Error(diagnose(error));
+    err.technical = `${error.name}: ${error.message}`;
+    err.ms = Math.round(performance.now() - started);
+    throw err;
+  }
+  const text = await response.text();
+  let data;
+  try { data = JSON.parse(text); } catch { throw Object.assign(new Error('El servicio respondió algo que no es JSON.'), { technical: text.slice(0, 300) }); }
+  if (String(data.rtnCode) !== '0') {
+    throw Object.assign(new Error(`El SDK devolvió el código ${data.rtnCode}: ${data.rsltMsg || 'sin descripción'}`), { technical: `${funcName}` });
+  }
+  return { out: data.outParams || {}, ms: Math.round(performance.now() - started) };
+}
+
+function diagnose(error) {
+  if (error.name === 'TimeoutError' || error.name === 'AbortError') return 'El servicio no respondió a tiempo.';
+  if (location.protocol === 'https:' && !/^http:\/\/(127\.0\.0\.1|localhost|\[::1\])/.test($('url').value)) {
+    return 'Una página HTTPS no puede llamar a una dirección HTTP que no sea 127.0.0.1/localhost.';
+  }
+  return 'No se pudo conectar. Causas posibles: (1) DSTP2xWebPrtServer.exe no está abierto en este PC; '
+    + '(2) el navegador bloqueó el acceso a la red local (revise el icono de permisos junto a la dirección y permita «Red local» / «Dispositivos locales»); '
+    + '(3) un antivirus o una extensión bloquea la conexión.';
+}
+
+async function step(n, action) {
+  const button = $('b' + n);
+  button.disabled = true;
+  show('r' + n, 'info', 'Probando…');
+  try {
+    const html = await action();
+    results['paso' + n] = 'OK';
+    show('r' + n, 'ok', html);
+  } catch (error) {
+    results['paso' + n] = { error: error.message, tecnico: error.technical, ms: error.ms };
+    show('r' + n, 'err', `✕ ${escapeHtml(error.message)}${error.technical ? `\n<details><summary>Detalle técnico</summary><code>${escapeHtml(error.technical)}</code></details>` : ''}`);
+  } finally {
+    button.disabled = false;
+    refresh();
+    summary();
+  }
+}
+
+function refresh() {
+  const has = devices.length > 0;
+  $('printers').disabled = !has;
+  $('b3').disabled = !has;
+  $('b4').disabled = !has;
+}
+
+async function withDevice(work) {
+  const { out } = await call('web_DSTP2x_ConnEnumeratedDev', { devName: $('printers').value });
+  const devHdl = out.devHdl;
+  try { return await work(devHdl); }
+  finally { await call('web_DSTP2x_DisconnDev', { devHdl }).catch(() => {}); }
+}
+
+$('b1').onclick = () => step(1, async () => {
+  const { out, ms } = await call('web_DSTP2x_GetLibVersion');
+  results.libreria = out.libVersion;
+  return `✓ Conectado con el servicio en ${ms} ms. Versión de la librería: <strong>${escapeHtml(out.libVersion || '?')}</strong>.\nEl navegador puede hablar con el servicio desde esta página.`;
+});
+
+$('b2').onclick = () => step(2, async () => {
+  await call('web_DSTP2x_SetLibLang', { language: '1' });
+  let out;
+  try {
+    ({ out } = await call('web_DSTP2x_EnumDev', { enumType: '1' }));
+  } catch (error) {
+    if (/83886081/.test(error.message)) { devices = []; throw new Error('El servicio funciona, pero no detecta ninguna impresora USB. ¿Está encendida y conectada?'); }
+    throw error;
+  }
+  devices = String(out.enumList || '').split(',').map((s) => s.trim()).filter(Boolean);
+  $('printers').innerHTML = devices.map((d, i) => `<option value="${escapeHtml(d)}">Impresora ${i + 1} · ${escapeHtml((/@([^$]+)\$/.exec(d) || [])[1] || d)}</option>`).join('');
+  results.impresoras = devices.length;
+  return `✓ ${devices.length} impresora(s) encontrada(s).`;
+});
+
+$('b3').onclick = () => step(3, () => withDevice(async (devHdl) => {
+  const name = await call('web_DSTP2x_GetPrtName', { devHdl }).then((r) => r.out.prtName || r.out.prtFWVer, () => '?');
+  const sn = await call('web_DSTP2x_GetPrtSN', { devHdl }).then((r) => r.out.prtSN, () => '?');
+  const fw = await call('web_DSTP2x_GetPrtFWVer', { devHdl }).then((r) => r.out.prtFWVer, () => '?');
+  const { out } = await call('web_DSTP2x_GetPrtStatus', { devHdl });
+  results.estado = { modelo: name, serie: sn, firmware: fw, lista: out.isReady, estados: out.mainStatusCode, errores: out.errorCode };
+  return `✓ ${String(out.isReady) === '1' ? 'Lista para imprimir' : 'No está lista'}\n`
+    + `Modelo: ${escapeHtml(name)}\nNúmero de serie: ${escapeHtml(sn)}\nFirmware: ${escapeHtml(fw)}\n`
+    + `<details><summary>Descripción del fabricante</summary><code>${escapeHtml(out.prtStatusDesc || '')}</code></details>`;
+}));
+
+$('b4').onclick = () => step(4, () => withDevice(async (devHdl) => {
+  await call('web_DSTP2x_SetPrnEmulation', { devHdl, emulation: '1' });
+  await call('web_DSTP2x_SetImgDpi', { devHdl, dpi: '2' });
+  const { out: lc } = await call('web_DSTP2x_CreateLabelContext', { width: '30', height: '15' });
+  const lcHdl = lc.lcHdl;
+  try {
+    // Modo 3 = sólo imagen en Base64: la impresora NO imprime.
+    await call('web_DSTP2x_SetLcPrnMode', { lcHdl, prnMode: '3' });
+    await call('web_DSTP2x_Lbl_DrawBarCode', { lcHdl, x: '9.5', y: '2', w: '11', h: '11', data: $('qr').value.slice(0, 60), codeType: '58' });
+    const { out, ms } = await call('web_DSTP2x_PrintLc', { devHdl, lcHdl, outFileType: '1', rfidReadType: '0' }, 30000);
+    const base64 = String(out.outFile || '').split(',').pop();
+    if (base64.length < 100) throw new Error('El servicio no devolvió la imagen de la vista previa.');
+    results.vistaPrevia = 'OK';
+    return `✓ Vista previa generada por la impresora en ${ms} ms (no se imprimió nada).\n<img class="preview" alt="Vista previa del tag 30 × 15 mm" src="data:image/png;base64,${base64}" />`;
+  } finally {
+    await call('web_DSTP2x_DeleteLabelContext', { lcHdl }).catch(() => {});
+  }
+}));
+
+env();
+summary();
+</script>
+</body>
+</html>

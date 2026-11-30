@@ -1,0 +1,24 @@
+{
+  "name": "we-print",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Estación web de impresión de etiquetas RFID (DASCOM DLR-753 Pro) en español: web estática que habla con el servicio del fabricante en el PC",
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "npm run dev -w apps/web",
+    "build": "npm run build -w apps/web",
+    "preview": "npm run preview -w apps/web",
+    "test": "npm test -w apps/web",
+    "typecheck": "npm run typecheck -w apps/web",
+    "servicio-falso": "node tools/fake-dstp2x/fake-dstp2x.cjs --navegador",
+    "legado:build": "npm run build -w apps/web && npm run build -w apps/api",
+    "legado:start": "npm run start -w apps/api",
+    "legado:test": "npm test -w apps/api"
+  }
+}

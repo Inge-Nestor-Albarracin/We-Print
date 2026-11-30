@@ -1,0 +1,101 @@
+/*
+ * Tema de marca WeTracking (manual de marca, 11/12/2020, y diseño de app V.03, 4/10/2021).
+ *
+ * Paleta digital (RGB/HEX del manual):
+ *   Aguamarina  #00FFD7  (0/255/215)   acento, degradado del logo, píldoras decorativas
+ *   Azul        #1184E6  (17/132/230)  títulos, foco, degradado de cabecera
+ *   Azul cian   #00A5D7  (0/165/215)   acento secundario
+ *   Azul marino #0B194F  (11/25/79)    botones principales, texto, cabecera
+ *
+ * Tipografía: Uni Neue para títulos (comercial; se usa si está instalada) y Nunito Sans para
+ * textos (empaquetada con la app, OFL).
+ *
+ * Accesibilidad: el aguamarina sobre blanco no alcanza contraste para texto (1,3:1), por eso en
+ * modo claro sólo decora; en modo oscuro es el fondo de los botones principales con texto azul
+ * marino (12:1). El azul #1184E6 se usa en títulos de 19 px o más en negrita (3,9:1 ≥ 3:1).
+ */
+:root {
+  --brand-aqua: #00ffd7;
+  --brand-blue: #1184e6;
+  --brand-cyan: #00a5d7;
+  --brand-navy: #0b194f;
+
+  --font-sans: 'Nunito Sans Variable', 'Nunito Sans', 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-display: 'Uni Neue', 'Nunito Sans Variable', 'Nunito Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+
+  --header-gradient: linear-gradient(135deg, #1184e6 0%, #0d47b5 52%, #0b194f 100%);
+  --accent-gradient: linear-gradient(90deg, #00ffd7 0%, #1184e6 100%);
+
+  --color-bg: #f3f6fb;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f5f8fc;
+  --color-border: #dce3ef;
+  --color-text: #0b194f;
+  --color-muted: #55618a;
+  --color-heading: #1184e6;
+  --color-focus: #1184e6;
+
+  /* Acción principal: azul marino con texto blanco (16:1). */
+  --color-brand: #0b194f;
+  --color-brand-contrast: #ffffff;
+  /* Azul marino algo más claro: mantiene el texto blanco legible (≈11:1). */
+  --color-brand-hover: #16307a;
+  --color-brand-soft: #e8f2fd;
+  --color-selected: #1184e6;
+
+  --color-ok: #0f7a4b;
+  --color-ok-soft: #e3f5ec;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fdf1d8;
+  --color-error: #b42318;
+  --color-error-soft: #fdecea;
+  --color-real: #9a3d00;
+  --color-real-soft: #fdeadb;
+
+  --radius: 12px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --shadow: 0 2px 4px rgb(11 25 79 / 4%), 0 8px 24px rgb(11 25 79 / 7%);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --header-gradient: linear-gradient(135deg, #0f5fbf 0%, #0b2a7a 50%, #060d26 100%);
+
+    --color-bg: #060d26;
+    --color-surface: #0d1840;
+    --color-surface-muted: #111f4f;
+    --color-border: #24346e;
+    --color-text: #eaf0ff;
+    --color-muted: #a9b6d9;
+    /* Azul de marca aclarado para leerse sobre el azul marino. */
+    --color-heading: #5cb3ff;
+    --color-focus: #00ffd7;
+
+    /* Acción principal: aguamarina con texto azul marino (12:1). */
+    --color-brand: #00ffd7;
+    --color-brand-contrast: #0b194f;
+    --color-brand-hover: #7dffeb;
+    --color-brand-soft: #12245c;
+    --color-selected: #00ffd7;
+
+    --color-ok: #6fd391;
+    --color-ok-soft: #123524;
+    --color-warning: #f0c060;
+    --color-warning-soft: #352a12;
+    --color-error: #f59a93;
+    --color-error-soft: #3a1715;
+    --color-real: #f5a76b;
+    --color-real-soft: #3a2617;
+    --shadow: none;
+    color-scheme: dark;
+  }
+}

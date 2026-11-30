@@ -1,0 +1,17 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+
+# Binarios y paquetes del fabricante: fuera del repositorio salvo acuerdo de distribución
+vendor/
+*.rar
+*.dll
+*.exe
+data/
+.verify/

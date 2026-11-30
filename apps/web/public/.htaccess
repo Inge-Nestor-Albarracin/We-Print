@@ -1,0 +1,35 @@
+# WeTracking · Estación de etiquetas RFID — configuración para Apache (cPanel de Dongee).
+# Se copia tal cual en dist/ al compilar. Requiere mod_headers y mod_expires (activos en cPanel).
+
+Options -Indexes
+DirectoryIndex index.html
+
+# Forzar HTTPS: el permiso «acceso a la red local» de Chrome/Edge sólo existe en páginas seguras.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+<IfModule mod_headers.c>
+  # La página sólo puede hablar con su propio servidor y con el servicio DSTP2x de este mismo PC.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' http://127.0.0.1:* http://localhost:* http://[::1]:*; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+  Header always set Strict-Transport-Security "max-age=31536000"
+
+  # index.html sin caché: así cada versión nueva llega al recargar.
+  <FilesMatch "^(index\.html)?$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # Archivos con huella en el nombre (assets/…-AbC123.js): caché de un año.
+  <FilesMatch "\.(js|css|woff2|png)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType application/javascript .js
+  AddType font/woff2 .woff2
+</IfModule>
