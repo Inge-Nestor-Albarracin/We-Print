@@ -89,11 +89,12 @@ export function App() {
     return () => clearInterval(timer);
   }, [running, jobId, pollMs, refreshRecent]);
 
-  const changeServiceUrl = async (url: string) => {
+  const changeConnection = async (url: string, networkPrinters: string) => {
     setModeBusy(true);
     setModeError(null);
     try {
-      setMode(await api.setServiceUrl(url));
+      await api.setServiceUrl(url);
+      setMode(await api.setNetworkPrinters(networkPrinters));
       resetPrinters();
     } catch (error) {
       setModeError(asApiError(error));
@@ -194,7 +195,7 @@ export function App() {
         </main>
       ) : (
       <main className="content">
-        <ModeBar mode={mode} busy={modeBusy || running} onChange={changeMode} onServiceUrlChange={changeServiceUrl} />
+        <ModeBar mode={mode} busy={modeBusy || running} onChange={changeMode} onConnectionChange={changeConnection} />
         {recovered > 0 && (
           <div className="alert alert--warning" role="status">
             <p className="alert__title">La estación se cerró con un lote en marcha</p>

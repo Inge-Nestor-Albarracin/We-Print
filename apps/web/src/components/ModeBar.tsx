@@ -5,17 +5,18 @@ interface Props {
   mode: ModeView | null;
   busy: boolean;
   onChange: (mode: PrinterMode) => void;
-  onServiceUrlChange: (url: string) => void;
+  onConnectionChange: (url: string, networkPrinters: string) => void;
 }
 
 /**
  * El simulador es el modo por defecto. Pasar a impresoras reales pide una
  * confirmación explícita del operario.
  */
-export function ModeBar({ mode, busy, onChange, onServiceUrlChange }: Props) {
+export function ModeBar({ mode, busy, onChange, onConnectionChange }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const urlDialogRef = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState('');
+  const [network, setNetwork] = useState('');
   const isReal = mode?.mode === 'real';
 
   return (
@@ -26,7 +27,9 @@ export function ModeBar({ mode, busy, onChange, onServiceUrlChange }: Props) {
           {mode === null
             ? 'Consultando el modo de trabajo…'
             : isReal
-              ? `Las operaciones se envían al servicio DSTP2x en ${mode.serviceUrl}.`
+              ? `Las operaciones se envían al servicio DSTP2x en ${mode.serviceUrl}${
+                  mode.networkPrinters.length > 0 ? ` · impresoras de red: ${mode.networkPrinters.join(', ')}` : ''
+                }.`
               : 'Ninguna operación llega a una impresora física.'}
         </span>
       </div>
@@ -39,10 +42,11 @@ export function ModeBar({ mode, busy, onChange, onServiceUrlChange }: Props) {
               disabled={busy}
               onClick={() => {
                 setUrl(mode.serviceUrl);
+                setNetwork(mode.networkPrinters.join(', '));
                 urlDialogRef.current?.showModal();
               }}
             >
-              Cambiar dirección…
+              Conexión…
             </button>
             <button type="button" className="button button--secondary" disabled={busy} onClick={() => onChange('simulator')}>
               Volver al simulador
@@ -61,7 +65,7 @@ export function ModeBar({ mode, busy, onChange, onServiceUrlChange }: Props) {
             La estación se comunicará con las impresoras conectadas a este equipo mediante el servicio del fabricante
             {mode ? ` (${mode.serviceUrl})` : ''}.
           </p>
-          <p>Antes de continuar, cierre los programas de demostración y el editor de etiquetas: el SDK necesita uso exclusivo del USB.</p>
+          <p>Antes de continuar, cierre los programas de demostración y el editor de etiquetas: el SDK necesita uso exclusivo de la impresora.</p>
           <div className="dialog__actions">
             <button type="submit" value="cancel" className="button button--secondary">
               Cancelar
@@ -82,10 +86,10 @@ export function ModeBar({ mode, busy, onChange, onServiceUrlChange }: Props) {
           method="dialog"
           onSubmit={(event) => {
             const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-            if (submitter?.value === 'confirm') onServiceUrlChange(url);
+            if (submitter?.value === 'confirm') onConnectionChange(url, network);
           }}
         >
-          <h2 id="dialog-url-title">Dirección del servicio de impresión</h2>
+          <h2 id="dialog-url-title">Conexión con las impresoras</h2>
           <p>
             Debe coincidir con <code>Http_ListenPort</code> del archivo <code>ServerCfg.ini</code> de DSTP2xWebPrtServer. Sólo se admite este
             mismo equipo (127.0.0.1 o localhost).
@@ -93,6 +97,20 @@ export function ModeBar({ mode, busy, onChange, onServiceUrlChange }: Props) {
           <label className="field">
             <span className="field__label">Dirección</span>
             <input value={url} onChange={(event) => setUrl(event.target.value)} spellCheck={false} placeholder="http://127.0.0.1:9001/" />
+          </label>
+          <p>
+            Impresoras conectadas por cable de red: su IP (la de la página de autoprueba) y, si no es 9100, el puerto. Varias, separadas
+            por comas. Las conectadas por USB se buscan solas.
+          </p>
+          <label className="field">
+            <span className="field__label">Impresoras de red</span>
+            <input
+              value={network}
+              onChange={(event) => setNetwork(event.target.value)}
+              spellCheck={false}
+              inputMode="url"
+              placeholder="192.168.1.50 o 192.168.1.50:9100"
+            />
           </label>
           <div className="dialog__actions">
             <button type="submit" value="cancel" className="button button--secondary">

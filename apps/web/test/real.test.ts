@@ -154,4 +154,44 @@ describe('estación en el navegador · servicio DSTP2x (falso)', () => {
     const client = new Dstp2xClient('http://127.0.0.1:9001/', 1000, fakeTransport(fake));
     await expect(client.call('web_DSTP2x_EnumDev', { enumType: '1' })).rejects.toMatchObject({ code: 'SDK_ERROR', sdkCode: String(0x5000001) });
   });
+
+  it('imprime en una impresora por cable de red conectando por IP y puerto', async () => {
+    const network = {
+      devName: 'tcp://192.168.1.50:9100',
+      name: 'DLR-753Pro',
+      sn: 'FAKE-753-RED',
+      fw: 'FAKE 2.0.1',
+      status: { isReady: '1', mainStatusCode: '1', warnCode: '', errorCode: '', prtStatusDesc: 'Device is idle' },
+    };
+    const { fake, station } = await realStation({ devices: [network] });
+    expect((await station.setNetworkPrinters('192.168.1.50')).networkPrinters).toEqual(['192.168.1.50:9100']);
+
+    const list = await station.listPrinters();
+    expect(list.printers).toEqual([expect.objectContaining({ port: 'RED', label: 'Impresora de red 192.168.1.50:9100' })]);
+    const done = await settle(station, (await station.createJob(job(list.printers[0]!.id, [{ reference: 'Red', epc: EPC_A }]))).id);
+
+    expect(done.items[0]!.status).toBe('printer_verified');
+    expect(done.printerSerial).toBe('FAKE-753-RED');
+    expect(fake.state.calls.find((call) => call.funcName === 'web_DSTP2x_ConnNetworkDev')?.inParams).toEqual({ ipPort: '192.168.1.50:9100' });
+    expect(fake.state.calls.find((call) => call.funcName === 'web_DSTP2x_SetCommTimeout')?.inParams).toMatchObject({ commType: '2' });
+    expect(fake.state.calls.some((call) => call.funcName === 'web_DSTP2x_ConnEnumeratedDev')).toBe(false);
+  });
+
+  it('si la impresora de red no responde, el estado lo dice en español', async () => {
+    const { station } = await realStation({ devices: [] });
+    await station.setNetworkPrinters('192.168.1.99:9100');
+    const id = await printerId(station);
+    await expect(station.printerStatus(id)).rejects.toMatchObject({ code: 'SDK_ERROR', sdkCode: '25198597' });
+  });
+
+  it('valida y recuerda las impresoras de red', async () => {
+    const store = new MemoryStore();
+    const station = await Station.open({ store });
+    expect((await station.setNetworkPrinters(' 10.0.0.5:9101, 10.0.0.6 ,10.0.0.5:9101')).networkPrinters).toEqual(['10.0.0.5:9101', '10.0.0.6:9100']);
+    for (const bad of ['300.1.1.1', '10.0.0.5:0', '10.0.0.5:70000', 'http://10.0.0.5', '10.0.0.5:9100/x']) {
+      await expect(station.setNetworkPrinters(bad)).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
+    }
+    expect((await Station.open({ store })).getMode().networkPrinters).toEqual(['10.0.0.5:9101', '10.0.0.6:9100']);
+    expect((await station.setNetworkPrinters('')).networkPrinters).toEqual([]);
+  });
 });

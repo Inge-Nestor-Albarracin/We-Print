@@ -10,6 +10,7 @@ import { type TranslatedStatus, translateStatusCode } from './translations';
 export interface ModeView {
   mode: PrinterMode;
   serviceUrl: string;
+  networkPrinters: string[];
   simulatorScenario: string;
 }
 
@@ -59,6 +60,7 @@ export function createAdapters(config: StationConfig, transport?: Transport): Ad
       emulation: config.emulation,
       dpi: config.dpi,
       printTimeoutMs: config.printTimeoutMs,
+      networkPrinters: config.networkPrinters,
     }),
   };
 }
@@ -77,7 +79,12 @@ export class PrintersRegistry {
   ) {}
 
   getMode(): ModeView {
-    return { mode: this.mode, serviceUrl: this.config.dstpServiceUrl, simulatorScenario: this.config.simulatorScenario };
+    return {
+      mode: this.mode,
+      serviceUrl: this.config.dstpServiceUrl,
+      networkPrinters: [...this.config.networkPrinters],
+      simulatorScenario: this.config.simulatorScenario,
+    };
   }
 
   setMode(mode: unknown): ModeView {

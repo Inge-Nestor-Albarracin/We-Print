@@ -4,6 +4,7 @@ export type PrinterMode = 'simulator' | 'real';
 export interface ModeView {
   mode: PrinterMode;
   serviceUrl: string;
+  networkPrinters: string[];
   simulatorScenario: string;
 }
 

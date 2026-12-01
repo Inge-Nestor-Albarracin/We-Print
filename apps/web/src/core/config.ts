@@ -7,6 +7,8 @@ export type PrinterDpi = 203 | 300 | 600;
 export interface StationConfig {
   /** Dirección del servicio del fabricante en el PC del operario (coincide con ServerCfg.ini). */
   dstpServiceUrl: string;
+  /** Impresoras conectadas por cable de red, como "IP:puerto" (puerto 9100 por defecto). */
+  networkPrinters: string[];
   dstpTimeoutMs: number;
   simulatorScenario: SimulatorScenario;
   /** Emulación configurada en la impresora (la DLR-753Pro-300Z usa ZPL). */
@@ -22,6 +24,7 @@ export const DEFAULT_SERVICE_URL = 'http://127.0.0.1:9001/';
 
 export const DEFAULT_CONFIG: StationConfig = {
   dstpServiceUrl: DEFAULT_SERVICE_URL,
+  networkPrinters: [],
   dstpTimeoutMs: 10000,
   simulatorScenario: 'normal',
   emulation: 'zpl',
