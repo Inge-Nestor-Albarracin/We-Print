@@ -21,6 +21,8 @@ const ERR_HANDLE_NULL = String(0x2800001);
 const ERR_PRINTER = String(0x2850000);
 const ERR_TID_READ = String(0x2850001);
 const ERR_NO_EPC = String(0x2850000);
+/** 25198597: fallo al enviar por TCP (FAQ del SDK, n.º 16). */
+const ERR_TCP_SEND = '25198597';
 
 /** PNG en escala de grises (blanco con borde negro) para la vista previa del servicio falso. */
 function fakePreviewPng(width = 354, height = 177) {
@@ -120,12 +122,14 @@ function createFakeDstp2x(options = {}) {
       case 'web_DSTP2x_SetCommTimeout':
         return { rtnCode: '0', rsltMsg: 'OK' };
       case 'web_DSTP2x_EnumDev': {
-        if (state.devices.length === 0) return { rtnCode: ERR_NOT_ENUMERATED, rsltMsg: 'USB printer not enumerated' };
-        state.enumerated = new Set(state.devices.map((device) => device.devName));
+        // enumType 1 sólo devuelve las USB; las de red se conectan con ConnNetworkDev.
+        const usb = state.devices.filter((device) => !device.devName.startsWith('tcp://'));
+        if (usb.length === 0) return { rtnCode: ERR_NOT_ENUMERATED, rsltMsg: 'USB printer not enumerated' };
+        state.enumerated = new Set(usb.map((device) => device.devName));
         return {
           rtnCode: '0',
           rsltMsg: 'OK',
-          outParams: { enumList: state.devices.map((device) => device.devName).join(','), devNum: String(state.devices.length) },
+          outParams: { enumList: usb.map((device) => device.devName).join(','), devNum: String(usb.length) },
         };
       }
       case 'web_DSTP2x_ConnEnumeratedDev': {
@@ -134,6 +138,16 @@ function createFakeDstp2x(options = {}) {
         }
         const devHdl = String(state.nextHandle++);
         state.handles.set(devHdl, inParams.devName);
+        return { rtnCode: '0', rsltMsg: 'OK', outParams: { devHdl } };
+      }
+      case 'web_DSTP2x_ConnNetworkDev': {
+        // Las impresoras de red del servicio falso se declaran con devName "tcp://IP:puerto".
+        const devName = `tcp://${inParams.ipPort}`;
+        if (!state.devices.some((device) => device.devName === devName)) {
+          return { rtnCode: ERR_TCP_SEND, rsltMsg: 'TCP data sending failed' };
+        }
+        const devHdl = String(state.nextHandle++);
+        state.handles.set(devHdl, devName);
         return { rtnCode: '0', rsltMsg: 'OK', outParams: { devHdl } };
       }
       case 'web_DSTP2x_DisconnDev':

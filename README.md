@@ -92,6 +92,7 @@ tools/prueba-vps/          Página de prueba de conexión navegador → servicio
 - Las peticiones van como en el ejemplo oficial: cuerpo JSON con `Content-Type: application/x-www-form-urlencoded`, que es una petición «simple» (sin preflight de CORS).
 - Una sola pestaña activa (Web Locks): el historial vive en el navegador y la impresora no admite dos programas.
 - La etiqueta se dibuja con la API de lienzo del SDK y no con plantillas `.dlt` (cifradas; sin `SetTmplRFIDData` graban siempre el mismo EPC).
+- **Impresoras por cable de red** (01/12/2026): en «Impresoras reales → Conexión…» se escriben sus IP (`IP` o `IP:puerto`, 9100 por defecto). El servicio del fabricante sigue en `127.0.0.1` y es él quien conecta con `web_DSTP2x_ConnNetworkDev` (tiempos TCP, `commType` 2). No se buscan por difusión (`enumType` 2) porque las redes corporativas suelen bloquearla. El PC debe llegar a la IP y al puerto 9100 de la impresora (`ping` y `telnet IP 9100`).
 - Todas las llamadas al servicio van en serie y cada operación conecta, trabaja y desconecta, también tras un error.
 
 ## Legado: estación local (apps/api)

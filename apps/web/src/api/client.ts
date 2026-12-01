@@ -117,6 +117,7 @@ export const api = {
   getMode: () => run<ModeView>((s) => s.getMode()),
   setMode: (mode: PrinterMode) => run<ModeView>((s) => s.setMode(mode)),
   setServiceUrl: (url: string) => run<ModeView>((s) => s.setServiceUrl(url)),
+  setNetworkPrinters: (list: string) => run<ModeView>((s) => s.setNetworkPrinters(list)),
   listPrinters: () => run<PrinterListView>((s) => s.listPrinters()),
   printerStatus: (id: string) => run<PrinterStatusView>((s) => s.printerStatus(id)),
   templates: () => run<TemplateView[]>((s) => s.templates()),

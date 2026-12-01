@@ -21,8 +21,13 @@ const OFFSET_LIMIT_MM = 5;
 const SETTING_MODE = 'mode';
 const SETTING_OFFSET = 'print-offset';
 const SETTING_SERVICE_URL = 'service-url';
+const SETTING_NETWORK_PRINTERS = 'network-printers';
+const MAX_NETWORK_PRINTERS = 10;
+const DEFAULT_PRINTER_PORT = 9100;
+/** IPv4 o nombre de equipo, con puerto opcional (9100 por defecto, el de la DLR-753 Pro). */
+const NETWORK_PRINTER = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*)(?::(\d{1,5}))?$/i;
 
-/** Sólo se admite el propio PC: la web nunca habla con otra máquina de la red. */
+/** Sólo se admite el propio PC: la web nunca habla con otra máquina (las impresoras de red las conecta el servicio). */
 const LOOPBACK_URL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?\/?$/i;
 
 const formatMm = (value: number) => value.toLocaleString('es-ES', { maximumFractionDigits: 1 });
@@ -39,6 +44,28 @@ function parseOffset(value: unknown, axis: string): number {
   // Décimas de milímetro, redondeando lejos de cero (-1,25 → -1,3) y sin "-0".
   const rounded = (Math.sign(number) * Math.round(Math.abs(number) * 10)) / 10;
   return rounded === 0 ? 0 : rounded;
+}
+
+/** "192.168.1.50, impresora-2:9101" → ["192.168.1.50:9100", "impresora-2:9101"]. Lanza si algo no es válido. */
+export function parseNetworkPrinters(value: unknown): string[] {
+  const entries = Array.isArray(value) ? value.map(String) : typeof value === 'string' ? value.split(/[,;\s]+/) : [];
+  const result: string[] = [];
+  for (const raw of entries.map((entry) => entry.trim()).filter(Boolean)) {
+    const match = NETWORK_PRINTER.exec(raw);
+    const port = Number(match?.[2] ?? DEFAULT_PRINTER_PORT);
+    const host = match?.[1]?.toLowerCase();
+    const looksIpv4 = host !== undefined && /^[\d.]+$/.test(host);
+    const validIpv4 = looksIpv4 && /^(\d{1,3}\.){3}\d{1,3}$/.test(host) && host.split('.').every((part) => Number(part) <= 255);
+    if (!host || port < 1 || port > 65535 || (looksIpv4 && !validIpv4)) {
+      throw new StationError('INVALID_REQUEST', `«${raw}» no es una dirección de impresora válida. Use IP o IP:puerto, por ejemplo 192.168.1.50:9100.`);
+    }
+    const ipPort = `${host}:${port}`;
+    if (!result.includes(ipPort)) result.push(ipPort);
+  }
+  if (result.length > MAX_NETWORK_PRINTERS) {
+    throw new StationError('INVALID_REQUEST', `Se admiten como máximo ${MAX_NETWORK_PRINTERS} impresoras de red.`);
+  }
+  return result;
 }
 
 export interface StationOptions {
@@ -75,6 +102,12 @@ export class Station {
     const { store } = this.options;
     const serviceUrl = await store.getSetting<string>(SETTING_SERVICE_URL);
     if (serviceUrl && LOOPBACK_URL.test(serviceUrl)) this.config = { ...this.config, dstpServiceUrl: serviceUrl };
+    try {
+      const network = await store.getSetting<string[]>(SETTING_NETWORK_PRINTERS);
+      if (network) this.config = { ...this.config, networkPrinters: parseNetworkPrinters(network) };
+    } catch {
+      // Un ajuste guardado inválido se ignora: la estación arranca sólo con USB.
+    }
     const mode = (await store.getSetting<PrinterMode>(SETTING_MODE)) === 'real' ? 'real' : 'simulator';
     const offset = await store.getSetting<PrintOffset>(SETTING_OFFSET);
     if (offset && Number.isFinite(offset.xMm) && Number.isFinite(offset.yMm)) this.offset = { xMm: offset.xMm, yMm: offset.yMm };
@@ -110,13 +143,32 @@ export class Station {
     if (!LOOPBACK_URL.test(normalized)) {
       throw new StationError('INVALID_REQUEST', 'La dirección debe ser del propio equipo, por ejemplo http://127.0.0.1:9001/.');
     }
-    if (this.jobs.hasActiveJobs()) {
-      throw new StationError('CONFLICT', 'Hay un lote imprimiéndose. Espere a que termine o deténgalo antes de cambiar la dirección del servicio.');
-    }
+    this.assertIdle('la dirección del servicio');
     await this.options.store.setSetting(SETTING_SERVICE_URL, normalized);
+    return this.reconfigure({ dstpServiceUrl: normalized });
+  }
+
+  /**
+   * Impresoras conectadas por cable de red ("IP" o "IP:puerto", separadas por comas). El servicio
+   * del fabricante sigue en este equipo y es él quien abre la conexión TCP con la impresora.
+   */
+  async setNetworkPrinters(value: unknown): Promise<ModeView> {
+    const networkPrinters = parseNetworkPrinters(value);
+    this.assertIdle('las impresoras de red');
+    await this.options.store.setSetting(SETTING_NETWORK_PRINTERS, networkPrinters);
+    return this.reconfigure({ networkPrinters });
+  }
+
+  private assertIdle(what: string): void {
+    if (this.jobs.hasActiveJobs()) {
+      throw new StationError('CONFLICT', `Hay un lote imprimiéndose. Espere a que termine o deténgalo antes de cambiar ${what}.`);
+    }
+  }
+
+  /** Rehace los adaptadores con la nueva configuración; el registro de impresoras se vacía. */
+  private async reconfigure(change: Partial<StationConfig>): Promise<ModeView> {
     const mode = this.printers.getMode().mode;
-    this.config = { ...this.config, dstpServiceUrl: normalized };
-    // Se recarga la estación con la nueva dirección; el registro de impresoras se vacía.
+    this.config = { ...this.config, ...change };
     this.printers = new PrintersRegistry(this.config, createAdapters(this.config, this.options.transport), mode);
     const jobs = new JobsEngine(
       this.options.store,

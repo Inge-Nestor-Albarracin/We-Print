@@ -23,8 +23,10 @@ import { SerialQueue } from './serial-queue';
 const USB_PRINTER_NOT_ENUMERATED = String(0x5000001);
 const DEVICE_NOT_IN_ENUM_LIST = String(0x5010001);
 
-/** Tiempo de envío/recepción USB recomendado por el FAQ del SDK (3000–5000 ms). */
-const USB_COMM_TIMEOUT_MS = '5000';
+/** Tiempo de envío/recepción recomendado por el FAQ del SDK (3000–5000 ms); se usa también por red. */
+const COMM_TIMEOUT_MS = '5000';
+/** Prefijo interno de las impresoras de red configuradas: "tcp://IP:puerto" (no es del SDK). */
+const NETWORK_PREFIX = 'tcp://';
 
 const EMULATION_CODE: Record<PrinterEmulation, string> = { zpl: '1', tspl: '2' };
 const DPI_CODE: Record<PrinterDpi, string> = { 203: '1', 300: '2', 600: '3' };
@@ -48,6 +50,8 @@ export interface Dstp2xPrintSettings {
   emulation: PrinterEmulation;
   dpi: PrinterDpi;
   printTimeoutMs: number;
+  /** Impresoras por cable de red, "IP:puerto"; se conectan directamente con ConnNetworkDev. */
+  networkPrinters?: string[];
 }
 
 function isSdkError(error: unknown, sdkCode?: string): error is StationError {
@@ -78,7 +82,7 @@ function imageMimeType(base64: string): string {
 
 /**
  * Adaptador real: habla con DSTP2xWebPrtServer. Cada operación conecta, trabaja y
- * desconecta, siempre en serie, para no retener el USB entre operaciones.
+ * desconecta, siempre en serie, para no retener el USB (o la conexión TCP) entre operaciones.
  */
 export class Dstp2xAdapter implements PrinterAdapter {
   readonly kind = 'real' as const;
@@ -212,14 +216,21 @@ export class Dstp2xAdapter implements PrinterAdapter {
 
   private async enumerateUnlocked(): Promise<DetectedDevice[]> {
     await this.client.call('web_DSTP2x_SetLibLang', { language: '1' });
+    // Las de red no se buscan (enumType 2 usa difusión, que las redes corporativas suelen bloquear):
+    // se listan las IP configuradas y la conexión real se comprueba al consultar el estado.
+    const network: DetectedDevice[] = (this.settings.networkPrinters ?? []).map((ipPort) => ({
+      deviceName: `${NETWORK_PREFIX}${ipPort}`,
+      port: 'RED',
+      label: `Impresora de red ${ipPort}`,
+    }));
     let out: Dstp2xOutParams;
     try {
       out = await this.client.call('web_DSTP2x_EnumDev', { enumType: '1' });
     } catch (error) {
-      if (isSdkError(error, USB_PRINTER_NOT_ENUMERATED)) return [];
+      if (isSdkError(error, USB_PRINTER_NOT_ENUMERATED)) return network;
       throw error;
     }
-    return splitEnumList(out.enumList).map((name, index) => describeDevice(name, index));
+    return [...splitEnumList(out.enumList).map((name, index) => describeDevice(name, index)), ...network];
   }
 
   /** Conecta, ejecuta y desconecta siempre, sin ocultar el error original si falla la limpieza. */
@@ -228,9 +239,9 @@ export class Dstp2xAdapter implements PrinterAdapter {
     try {
       await this.optional('web_DSTP2x_SetCommTimeout', {
         devHdl,
-        commType: '1',
-        sendTimeout: USB_COMM_TIMEOUT_MS,
-        recvTimeout: USB_COMM_TIMEOUT_MS,
+        commType: deviceName.startsWith(NETWORK_PREFIX) ? '2' : '1',
+        sendTimeout: COMM_TIMEOUT_MS,
+        recvTimeout: COMM_TIMEOUT_MS,
       });
       return await work(devHdl);
     } finally {
@@ -284,6 +295,10 @@ export class Dstp2xAdapter implements PrinterAdapter {
   }
 
   private async connect(deviceName: string): Promise<string> {
+    if (deviceName.startsWith(NETWORK_PREFIX)) {
+      const ipPort = deviceName.slice(NETWORK_PREFIX.length);
+      return this.requireHandle(await this.client.call('web_DSTP2x_ConnNetworkDev', { ipPort }));
+    }
     try {
       const out = await this.client.call('web_DSTP2x_ConnEnumeratedDev', { devName: deviceName });
       return this.requireHandle(out);
