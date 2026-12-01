@@ -1,0 +1,47 @@
+# Publica la web en Dongee cada vez que se fusiona algo en master (o a mano desde «Actions»).
+# Secretos del repositorio necesarios (Settings → Secrets and variables → Actions):
+#   DONGEE_FTP_SERVER    servidor FTP de cPanel, p. ej. ftp.su-dominio.com
+#   DONGEE_FTP_USERNAME  cuenta FTP limitada a la carpeta de la estación
+#   DONGEE_FTP_PASSWORD  contraseña de esa cuenta
+#   DONGEE_FTP_DIR       carpeta destino vista desde esa cuenta, terminada en "/" (p. ej. "./")
+name: Publicar en Dongee
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Nunca dos publicaciones a la vez: la segunda espera a la primera.
+concurrency:
+  group: deploy-dongee
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Subir apps/web/dist por FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.DONGEE_FTP_SERVER }}
+          username: ${{ secrets.DONGEE_FTP_USERNAME }}
+          password: ${{ secrets.DONGEE_FTP_PASSWORD }}
+          server-dir: ${{ secrets.DONGEE_FTP_DIR }}
+          local-dir: ./apps/web/dist/
+          # FTP cifrado: la contraseña no viaja en claro.
+          protocol: ftps
